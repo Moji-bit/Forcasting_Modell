@@ -1,65 +1,45 @@
-# Time-Series Transformer (Encoder-Decoder)
+# Time-Series Transformer
 
-Du wolltest genau dieses Transformer-Modell bauen (Encoder + Decoder mit Masked Attention, Cross-Attention, FFN, Add&Norm).
-Dieses Repository enthält dafür eine direkt nutzbare PyTorch-Implementierung.
+A compact PyTorch learning project demonstrating encoder–decoder Transformers for numerical time-series forecasting. It pairs a configurable sequence-to-sequence model with a self-contained training example using generated data. The implementation uses PyTorch’s `nn.Transformer`; it illustrates established architecture rather than introducing a new forecasting algorithm.
 
-## Dateien
+## What the project demonstrates
 
-- `timeseries_transformer.py`
-  - `TransformerConfig`: Modell-Hyperparameter
-  - `TimeSeriesTransformer`: vollständiges Seq2Seq-Transformer-Modell
-  - `make_decoder_input`: Shift-right für Teacher Forcing
-- `train_example.py`
-  - End-to-end Trainingsbeispiel auf synthetischen Zeitreihen
+- Historical context encoding with multi-head self-attention, sinusoidal positional encoding and feed-forward layers.
+- Causal decoder self-attention and cross-attention to encoded history.
+- Teacher forcing using right-shifted targets with a zero-valued start token.
+- Autoregressive, step-by-step multi-horizon point forecasting.
+- Configurable input/output dimensions for univariate and multivariate experiments.
 
-## Architektur-Mapping zum Diagramm
+## Repository structure
 
-- **Encoder Block (Nx)**
-  - Input-Projektion + Positional Encoding
-  - Multi-Head Self-Attention
-  - Feed Forward
-  - Residual + LayerNorm (in `nn.Transformer` enthalten)
-- **Decoder Block (Nx)**
-  - Output-Projektion + Positional Encoding
-  - Masked Multi-Head Self-Attention
-  - Encoder-Decoder (Cross) Attention
-  - Feed Forward
-  - Residual + LayerNorm
-- **Output Head**
-  - Linear-Schicht auf `output_size`
+| File | Purpose |
+|---|---|
+| `timeseries_transformer.py` | Model configuration, sinusoidal positional encoding, encoder/decoder and forecast head, training/inference helpers. |
+| `train_example.py` | Synthetic data generation, sliding windows, five training epochs and a sample forecast. |
 
-## Installation
+## Getting started
+
+Use a Python environment supported by your installed PyTorch release. Install PyTorch using the appropriate instructions for your platform at https://pytorch.org/get-started/locally/ or, for a standard installation:
 
 ```bash
-pip install torch
-```
-
-## Training starten
-
-```bash
+python -m venv .venv
+# macOS/Linux
+source .venv/bin/activate
+# Windows PowerShell: .venv\Scripts\Activate.ps1
+python -m pip install torch
 python train_example.py
 ```
 
-## Eigene Daten verwenden
+The script selects CUDA when available and otherwise runs on CPU. It generates 3,000 noisy sinusoidal observations, trains on 96-step context windows to predict 24 future steps, and prints training loss and five predicted/target values. No external dataset, service or credentials are required.
 
-1. Erzeuge Fenster:
-   - `src`: `[batch, context_length, input_size]`
-   - `y_true`: `[batch, horizon, output_size]`
-2. Erzeuge Decoder-Input mit Shift-right:
-   ```python
-   decoder_in = make_decoder_input(y_true)
-   ```
-3. Trainiere:
-   ```python
-   pred = model(src, decoder_in)
-   loss = mse(pred, y_true)
-   ```
-4. Inferenz:
-   ```python
-   forecast = model.predict(src, horizon=24)
-   ```
+## Tensor shapes
 
-## Hinweise
+`src`: `[batch, context_length, input_size]`; `y_true`: `[batch, horizon, output_size]`. During training, `model(src, make_decoder_input(y_true))` returns a tensor with the same shape as the target. During inference, `model.predict(src, horizon=24)` generates forecasts without access to future target values. Keep context length and decoder horizon within `max_seq_len` and choose compatible model dimensions (even `d_model`, divisible by `nhead`).
 
-- Für multivariate Features setze `input_size > 1`.
-- Für probabilistische Forecasts kannst du den Output-Head erweitern (z. B. Quantile).
+## Scope and limitations
+
+This is an educational example, not a validated production forecaster. The sample reports training loss and illustrates inference on an example drawn from the training loader. It does not include chronological train/validation/test splits, held-out accuracy measurements, baseline comparisons, uncertainty intervals, a fixed random seed, handling of missing observations or a model deployment workflow. Results vary between runs. For realistic evaluation, split chronologically before constructing windows and compare with simple forecasting baselines. No performance or generalization claims are made.
+
+## Background and attribution
+
+The model follows the established Transformer encoder–decoder design described in [Attention Is All You Need](https://arxiv.org/abs/1706.03762) (Vaswani et al., 2017) and relies on [PyTorch](https://pytorch.org/docs/stable/generated/torch.nn.Transformer.html). This repository is a learning implementation, not an official implementation of the cited paper. The example uses synthetic data generated at runtime. Third-party components retain their applicable licenses; no additional license grant is made here.
